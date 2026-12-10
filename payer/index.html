@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Payer mon abonnement — Œil du Patron</title>
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <link rel="apple-touch-icon" href="../icon-192.png">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main>
+  <header class="top"><a href="../"><span aria-hidden="true">👁️</span> <b>Œil du Patron</b></a></header>
+  <h1 id="title">Payer mon abonnement</h1>
+
+  <form id="form" class="card" novalidate>
+    <label><span id="l-phone">Numéro de téléphone de ton compte</span>
+      <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+228 90 00 00 00" required>
+    </label>
+    <div>
+      <b id="l-plan">Offre</b>
+      <div id="plans" class="choices" style="margin-top:6px"></div>
+    </div>
+    <div>
+      <b id="l-period">Durée</b>
+      <div id="periods" class="choices" style="margin-top:6px"></div>
+    </div>
+    <label><span id="l-ref">Code de parrainage (facultatif)</span>
+      <input id="ref" autocapitalize="characters" maxlength="20">
+    </label>
+    <label><span id="l-email">E-mail pour le reçu (facultatif)</span>
+      <input id="email" type="email" autocomplete="email">
+    </label>
+    <div id="total" class="msg ok"></div>
+    <button id="pay" type="submit">Payer</button>
+    <div id="msg" class="msg" hidden></div>
+    <p class="muted" id="note">Tu seras envoyé sur la page de paiement sécurisée de SasPay (mobile money ou carte). Ton offre s'active dans l'application dès que le paiement est confirmé.</p>
+  </form>
+
+  <form id="promo-form" class="card" novalidate>
+    <b id="promo-title">J'ai un code promo</b>
+    <label><span id="l-promo">Code promo</span><input id="promo" autocapitalize="characters" maxlength="30"></label>
+    <button class="secondary" id="promo-btn" type="submit">Valider le code</button>
+    <div id="promo-msg" class="msg" hidden></div>
+  </form>
+</main>
+<script src="../config.js"></script>
+<script src="../common.js"></script>
+<script>
+(function () {
+  'use strict';
+  var O = window.OEIL, t = O.t;
+  var PERIOD = { '1m': t('1 mois', '1 month'), '3m': t('3 mois', '3 months'), '12m': t('12 mois', '12 months') };
+  var ERRORS = {
+    unknown_account: t("Aucun compte avec ce numéro. Vérifie le numéro utilisé dans l'application.", 'No account with this number. Check the number used in the app.'),
+    invalid_plan: t('Offre ou durée invalide.', 'Invalid plan or duration.'),
+    too_many_attempts: t('Trop d’essais. Réessaie dans une heure.', 'Too many attempts. Try again in an hour.'),
+    not_configured: t('Le paiement n’est pas encore ouvert. Réessaie plus tard.', 'Payment is not open yet. Try again later.'),
+    payment_unavailable: t('Le service de paiement ne répond pas. Réessaie dans un instant.', 'The payment service is not responding. Try again shortly.')
+  };
+  var PROMO = {
+    ok: t('Code accepté ! Ouvre l’application : ton offre arrive.', 'Code accepted! Open the app: your plan is on its way.'),
+    invalid: t('Ce code n’existe pas.', 'This code does not exist.'),
+    expired: t('Ce code a expiré.', 'This code has expired.'),
+    used_up: t('Ce code a déjà été utilisé autant de fois que prévu.', 'This code has been used up.'),
+    already: t('Tu as déjà utilisé ce code.', 'You already used this code.')
+  };
+  if (O.en) {
+    document.documentElement.lang = 'en';
+    document.title = 'Pay my subscription — Œil du Patron';
+    var texts = { title: 'Pay my subscription', 'l-phone': 'Phone number of your account', 'l-plan': 'Plan', 'l-period': 'Duration', 'l-ref': 'Referral code (optional)', 'l-email': 'E-mail for the receipt (optional)', pay: 'Pay', note: 'You will be sent to the secure SasPay payment page (mobile money or card). Your plan activates in the app as soon as the payment is confirmed.', 'promo-title': 'I have a promo code', 'l-promo': 'Promo code', 'promo-btn': 'Apply the code' };
+    Object.keys(texts).forEach(function (id) { document.getElementById(id).textContent = texts[id]; });
+  }
+  document.getElementById('ref').value = O.referral();
+
+  var plans = [], state = { plan: new URLSearchParams(location.search).get('offre') || 'essentiel', period: '1m' };
+  function radio(box, name, value, label, checked, onChange) {
+    var l = document.createElement('label'); l.className = 'choice' + (checked ? ' on' : '');
+    var i = document.createElement('input'); i.type = 'radio'; i.name = name; i.value = value; i.checked = checked;
+    i.onchange = function () { onChange(value); };
+    var s = document.createElement('span'); s.textContent = label;
+    l.appendChild(i); l.appendChild(s); box.appendChild(l);
+  }
+  function render() {
+    var plan = plans.filter(function (p) { return p.code === state.plan; })[0] || plans[0];
+    if (!plan) { return; }
+    state.plan = plan.code;
+    if (!plan.prices[state.period]) { state.period = Object.keys(plan.prices)[0]; }
+    var pbox = document.getElementById('plans'); pbox.textContent = '';
+    plans.forEach(function (p) {
+      radio(pbox, 'plan', p.code, ((p.name && (O.en ? p.name.en : p.name.fr)) || p.code) + ' — ' + O.fmt(t('dès {a}', 'from {a}'), { a: O.money(p.prices['1m'] || p.prices[Object.keys(p.prices)[0]]) }), p.code === state.plan, function (v) { state.plan = v; render(); });
+    });
+    var dbox = document.getElementById('periods'); dbox.textContent = '';
+    ['1m', '3m', '12m'].filter(function (k) { return plan.prices[k]; }).forEach(function (k) {
+      radio(dbox, 'period', k, PERIOD[k] + ' — ' + O.money(plan.prices[k]), k === state.period, function (v) { state.period = v; render(); });
+    });
+    document.getElementById('total').textContent = O.fmt(t('À payer : {a}', 'To pay: {a}'), { a: O.money(plan.prices[state.period]) });
+  }
+  function show(el, kind, text) { el.hidden = false; el.className = 'msg ' + kind; el.textContent = text; }
+
+  var fallback = [
+    { code: 'essentiel', name: { fr: 'Essentiel', en: 'Essential' }, prices: { '1m': 1500, '3m': 4000, '12m': 15000 } },
+    { code: 'patron', name: { fr: 'Patron', en: 'Boss' }, prices: { '1m': 3000, '3m': 8000, '12m': 30000 } },
+    { code: 'multi', name: { fr: 'Multi-boutiques', en: 'Multi-shop' }, prices: { '1m': 7000, '12m': 70000 } }
+  ];
+  plans = fallback; render();
+  if (O.ready) {
+    O.plans().then(function (list) {
+      var paid = list.filter(function (p) { return p.code !== 'free' && p.prices && Object.keys(p.prices).length; });
+      if (paid.length) { plans = paid; render(); }
+    }).catch(function () { /* tarifs par défaut */ });
+  }
+
+  document.getElementById('form').onsubmit = function (e) {
+    e.preventDefault();
+    var msg = document.getElementById('msg'), btn = document.getElementById('pay');
+    var phone = document.getElementById('phone').value.trim();
+    if (phone.replace(/\D/g, '').length < 8) { show(msg, 'err', t('Écris le numéro de ton compte.', 'Enter your account number.')); return; }
+    btn.disabled = true; show(msg, 'info', t('Préparation du paiement…', 'Preparing the payment…'));
+    O.call('checkout', {
+      action: 'create', phone: phone, plan: state.plan, period: state.period,
+      referralCode: document.getElementById('ref').value.trim(), email: document.getElementById('email').value.trim()
+    }).then(function (r) {
+      if (r.checkoutUrl) { location.href = r.checkoutUrl; return; }
+      show(msg, 'err', ERRORS[r.error] || t('Une erreur est survenue. Réessaie.', 'Something went wrong. Try again.'));
+      btn.disabled = false;
+    }).catch(function () { show(msg, 'err', t('Pas de connexion. Réessaie.', 'No connection. Try again.')); btn.disabled = false; });
+  };
+
+  document.getElementById('promo-form').onsubmit = function (e) {
+    e.preventDefault();
+    var msg = document.getElementById('promo-msg');
+    var phone = document.getElementById('phone').value.trim(), code = document.getElementById('promo').value.trim();
+    if (phone.replace(/\D/g, '').length < 8) { show(msg, 'err', t('Écris d’abord le numéro de ton compte (en haut).', 'First enter your account number (above).')); return; }
+    if (!code) { return; }
+    O.call('checkout', { action: 'promo', phone: phone, code: code }).then(function (r) {
+      if (r.error) { show(msg, 'err', ERRORS[r.error] || t('Une erreur est survenue.', 'Something went wrong.')); return; }
+      show(msg, r.result === 'ok' ? 'ok' : 'err', PROMO[r.result] || PROMO.invalid);
+    }).catch(function () { show(msg, 'err', t('Pas de connexion. Réessaie.', 'No connection. Try again.')); });
+  };
+})();
+</script>
+</body>
+</html>

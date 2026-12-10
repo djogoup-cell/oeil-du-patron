@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Paiement — Œil du Patron</title>
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <link rel="apple-touch-icon" href="../icon-192.png">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main>
+  <header class="top"><a href="../"><span aria-hidden="true">👁️</span> <b>Œil du Patron</b></a></header>
+  <div class="card">
+    <h1 id="title">Vérification du paiement…</h1>
+    <div id="msg" class="msg info">…</div>
+    <a class="button" id="again" href="../payer/" hidden>Réessayer</a>
+  </div>
+</main>
+<script src="../config.js"></script>
+<script src="../common.js"></script>
+<script>
+(function () {
+  'use strict';
+  var O = window.OEIL, t = O.t;
+  var intent = (location.hash || '').replace(/^#/, '');
+  var title = document.getElementById('title'), msg = document.getElementById('msg'), again = document.getElementById('again');
+  if (O.en) { document.documentElement.lang = 'en'; again.textContent = 'Try again'; }
+  function show(kind, head, text) { title.textContent = head; msg.className = 'msg ' + kind; msg.textContent = text; }
+  var tries = 0;
+  function check() {
+    tries += 1;
+    O.call('checkout', { action: 'status', intentId: intent }).then(function (r) {
+      if (r.status === 'paid') {
+        show('ok', t('Merci, c’est payé !', 'Thank you, it’s paid!'), t('Ton offre est active. Ouvre l’application : elle s’affiche dans « Mon offre » (connexion internet nécessaire).', 'Your plan is active. Open the app: it shows in “My plan” (internet connection needed).'));
+      } else if (r.status === 'failed' || r.status === 'expired') {
+        show('err', t('Paiement non abouti', 'Payment not completed'), t('Aucun argent n’a été pris pour ce paiement. Tu peux réessayer.', 'No money was taken for this payment. You can try again.'));
+        again.hidden = false;
+      } else if (r.error === 'not_found') {
+        show('err', t('Paiement introuvable', 'Payment not found'), t('Ce lien de paiement est inconnu.', 'This payment link is unknown.'));
+        again.hidden = false;
+      } else if (tries < 40) {
+        show('info', t('Vérification du paiement…', 'Checking the payment…'), t('On attend la confirmation de ton opérateur. Ne ferme pas cette page.', 'Waiting for your operator’s confirmation. Do not close this page.'));
+        setTimeout(check, 3000);
+      } else {
+        show('info', t('Paiement en attente', 'Payment pending'), t('Ton opérateur n’a pas encore confirmé. Ton offre s’activera toute seule dès la confirmation.', 'Your operator has not confirmed yet. Your plan will activate on its own once confirmed.'));
+      }
+    }).catch(function () { if (tries < 40) { setTimeout(check, 5000); } });
+  }
+  if (!/^[0-9a-f-]{36}$/i.test(intent)) { show('err', t('Lien incomplet', 'Incomplete link'), t('Reviens sur la page de paiement.', 'Go back to the payment page.')); again.hidden = false; } else { check(); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Œil du Patron — ta boutique et ton argent</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="description" content="Note tes ventes, ton stock, tes dettes et ton argent personnel. Surveille ta boutique à distance. Marche sans internet.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wide">
+  <header class="top"><img src="favicon.png" alt="" width="28" height="28"><b>Œil du Patron</b></header>
+
+  <section class="card shop">
+    <h1 id="hero-title">Ta boutique et ton argent, dans une seule application</h1>
+    <p id="hero-text">Ventes, stock, dettes des clients, caisse, employés… et ton argent à toi : budget, épargne, tontines. Ça marche même sans internet.</p>
+    <p id="ref-note" class="msg ok" hidden></p>
+  </section>
+
+  <h2 id="plans-title">Les offres</h2>
+  <p id="plans-hint" class="muted">7 jours d'Essentiel offerts à l'inscription. À la fin, retour au Gratuit : rien n'est supprimé.</p>
+  <div id="plans" class="plans"></div>
+
+  <section class="card">
+    <h2 id="pay-title">Payer ou renouveler mon abonnement</h2>
+    <p id="pay-text">Par mobile money ou carte. Ton offre s'active toute seule dans l'application.</p>
+    <a class="button" id="pay-link" href="payer/">Payer mon abonnement</a>
+  </section>
+
+  <footer><span id="footer">Œil du Patron ne touche jamais ton argent : l'application note, calcule et rappelle.</span><br>
+    <a href="conditions/">Conditions d'utilisation</a> · <a href="confidentialite/">Confidentialité</a> · <a href="suppression-compte/">Supprimer mon compte</a></footer>
+</main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+  'use strict';
+  var O = window.OEIL, t = O.t;
+  var FEATURES = {
+    free: [t('1 boutique, 50 produits, 30 clients à crédit', '1 shop, 50 products, 30 credit customers'), t('Revenus et dépenses illimités', 'Unlimited income and expenses'), t('Budget, 2 objectifs, 1 tontine', 'Budget, 2 goals, 1 tontine'), t('5 leçons gratuites', '5 free lessons')],
+    essentiel: [t('Tout le Gratuit, sans limite', 'Everything in Free, without limits'), t('Rapports PDF et dossier microfinance', 'PDF reports and microfinance file'), t('Export Excel, plusieurs téléphones', 'Excel export, several phones'), t('Toutes les leçons, coach IA', 'All lessons, AI coach')],
+    patron: [t('Tout Essentiel', 'Everything in Essential'), t("Jusqu'à 3 employés avec permissions", 'Up to 3 employees with permissions'), t('Caisse, inventaire, journal anti-fraude', 'Till, stock count, anti-fraud log'), t('Alertes en temps réel, rapport du soir', 'Real-time alerts, evening report')],
+    multi: [t('Tout Patron', 'Everything in Boss'), t("Jusqu'à 5 boutiques et 10 employés", 'Up to 5 shops and 10 employees'), t('Comparaison des boutiques, transfert de stock', 'Shop comparison, stock transfer')]
+  };
+  var PERIOD = { '1m': t('mois', 'month'), '3m': t('3 mois', '3 months'), '12m': t('an', 'year') };
+  if (O.en) {
+    document.documentElement.lang = 'en';
+    document.getElementById('hero-title').textContent = 'Your shop and your money, in one app';
+    document.getElementById('hero-text').textContent = 'Sales, stock, customer debts, till, employees… and your own money: budget, savings, tontines. Works even offline.';
+    document.getElementById('plans-title').textContent = 'Plans';
+    document.getElementById('plans-hint').textContent = '7 days of Essential free at sign-up. Then back to Free: nothing is deleted.';
+    document.getElementById('pay-title').textContent = 'Pay or renew my subscription';
+    document.getElementById('pay-text').textContent = 'By mobile money or card. Your plan activates on its own in the app.';
+    document.getElementById('pay-link').textContent = 'Pay my subscription';
+    document.getElementById('footer').textContent = 'Œil du Patron never touches your money: the app records, calculates and reminds.';
+  }
+  var ref = O.referral();
+  if (ref) {
+    var note = document.getElementById('ref-note');
+    note.hidden = false;
+    note.textContent = O.fmt(t('Code de parrainage {code} : 7 jours d’Essentiel en plus. Saisis-le dans l’application (Mon offre) ou au paiement.', 'Referral code {code}: 7 more days of Essential. Enter it in the app (My plan) or when paying.'), { code: ref });
+  }
+
+  function render(plans) {
+    var box = document.getElementById('plans');
+    box.textContent = '';
+    plans.forEach(function (p) {
+      var card = document.createElement('div'); card.className = 'card plan' + (p.code === 'essentiel' ? ' soft' : '');
+      var h = document.createElement('h3'); h.textContent = (p.name && (O.en ? p.name.en : p.name.fr)) || p.code; card.appendChild(h);
+      var price = document.createElement('div'); price.className = 'price';
+      var parts = Object.keys(PERIOD).filter(function (k) { return p.prices && p.prices[k]; }).map(function (k) { return O.money(p.prices[k]) + ' / ' + PERIOD[k]; });
+      price.textContent = parts.length ? parts.join(' · ') : t('Gratuit pour toujours', 'Free forever');
+      card.appendChild(price);
+      var ul = document.createElement('ul');
+      (FEATURES[p.code] || []).forEach(function (f) { var li = document.createElement('li'); li.textContent = f; ul.appendChild(li); });
+      card.appendChild(ul);
+      box.appendChild(card);
+    });
+  }
+  var fallback = [
+    { code: 'free', name: { fr: 'Gratuit', en: 'Free' }, prices: {} },
+    { code: 'essentiel', name: { fr: 'Essentiel', en: 'Essential' }, prices: { '1m': 1500, '3m': 4000, '12m': 15000 } },
+    { code: 'patron', name: { fr: 'Patron', en: 'Boss' }, prices: { '1m': 3000, '3m': 8000, '12m': 30000 } },
+    { code: 'multi', name: { fr: 'Multi-boutiques', en: 'Multi-shop' }, prices: { '1m': 7000, '12m': 70000 } }
+  ];
+  render(fallback);
+  if (O.ready) { O.plans().then(render).catch(function () { /* tarifs par défaut */ }); }
+})();
+</script>
+</body>
+</html>
